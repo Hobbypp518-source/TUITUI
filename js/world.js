@@ -1,0 +1,29 @@
+// Ground, rails and scenery, laid out in 60 m pieces that are reused as the train moves on.
+import * as THREE from 'three';
+import { cx, cxd, ground, hash, lerp, smooth, noise } from './util.js'; import { uber, groundMat, depthMat } from './gfx.js'; import { Geo, M } from './geo.js'; import { scenery, things } from './models.js';
+const LEN = 60, N = 10, RW = 17, DS = [2.1, 2.9, 4, 5.6, 7.5, 10, 13, 17, 22, 28, 35, 44, 55, 70, 90, 118, 155, 205, 270], D = [...DS.slice().reverse().map(d => -d), 0, ...DS], CW = D.length;
+const o = new THREE.Object3D();
+export const inst = (g, mat, n, dep, shadow = true) => { const m = new THREE.InstancedMesh(g, mat, n), a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iP', a); m.ip = a; m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; if (dep) m.customDepthMaterial = dep; for (let i = 0; i < n; i++) m.setMatrixAt(i, ZERO); return m; };
+export const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+export class World {
+  constructor(scene) {
+    this.g = new THREE.Group(); scene.add(this.g); this.mat = uber(); this.dep = depthMat(); this.gm = groundMat(); this.slots = []; const idx = []; for (let r = 0; r < RW - 1; r++) for (let c = 0; c < CW - 1; c++) { const a = r * CW + c, b = a + 1, d = a + CW, e = d + 1; idx.push(a, b, d, b, e, d); }
+    for (let i = 0; i < N; i++) { const g = new THREE.BufferGeometry(); for (const [n, k] of [['position', 3], ['normal', 3], ['color', 3], ['uv', 2]]) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(RW * CW * k), k)); g.setIndex(idx); const m = new THREE.Mesh(g, this.gm); m.receiveShadow = true; m.frustumCulled = false; this.g.add(m); this.slots.push({ m, k: null }); }
+    const sl = new Geo(); sl.box(0, .1, 0, 2.7, .22, .34, { c: 0x4a3a2c, L: M.rock, s: .5, b: .03 }); sl.both(s => sl.box(s * .75, .24, 0, .3, .06, .24, { c: 0x4a3d33 })); this.sl = inst(sl.done(), this.mat, N * 75, this.dep, false); this.g.add(this.sl);
+    const ra = new Geo(); ra.both(s => { ra.box(s * .75, .3, 0, .07, .16, 3.06, { c: 0x4a4038, L: M.rust, s: .5, b: 0 }); ra.box(s * .75, .39, 0, .11, .05, 3.06, { c: 0x9a9a98, b: 0, L: M.paint }); }); this.ra = inst(ra.done(), this.mat, N * 20, this.dep, false); this.g.add(this.ra); this.sets = [];
+    this.st = new THREE.Mesh(things.station(), this.mat); this.st.castShadow = this.st.receiveShadow = true; this.st.visible = false; this.g.add(this.st); this.stS = null;
+  }
+  setLand(i) { if (this.land === i) return; this.land = i; for (const s of this.sets) { this.g.remove(s.m); s.m.geometry.dispose(); s.m.dispose(); } this.sets = scenery[i].map(([f, n, a, b, s0, s1]) => { const cap = Math.max(1, Math.ceil(n)), m = inst(f(), this.mat, cap * N, this.dep); this.g.add(m); return { m, n, cap, a, b, s0, s1 }; }); this.clear(); }
+  clear() { for (const s of this.slots) s.k = null; }
+  station(s) { this.stS = s; if (s === null) { this.st.visible = false; } else { this.st.visible = true; this.st.position.set(cx(s), 0, -s); this.st.rotation.y = -Math.atan(cxd(s)); } this.clear(); }
+  update(s, all) { const k0 = Math.floor((s - 170) / LEN); let done = 0; for (let k = k0; k < k0 + N; k++) { const sl = this.slots[((k % N) + N) % N]; if (sl.k !== k) { this.fill(sl, k, ((k % N) + N) % N); if (++done > 1 && !all) return; } } }
+  fill(sl, k, ix) {
+    sl.k = k; const s0 = k * LEN, x0 = cx(s0 + LEN / 2), g = sl.m.geometry, P = g.attributes.position.array, Nn = g.attributes.normal.array, C = g.attributes.color.array, T = g.attributes.uv.array; sl.m.position.set(x0, 0, -s0); let i = 0;
+    for (let r = 0; r < RW; r++) { const s = s0 + r * LEN / (RW - 1), c = cx(s), sl2 = cxd(s); for (let q = 0; q < CW; q++, i++) { const d = D[q], h = ground(s, d), e = Math.max(.6, Math.abs(d) * .06), hx = (ground(s, d + e) - ground(s, d - e)) / (2 * e), hs = (ground(s + e, d) - ground(s - e, d)) / (2 * e) - hx * sl2, l = Math.hypot(hx, 1, hs); P[i * 3] = c + d - x0; P[i * 3 + 1] = h; P[i * 3 + 2] = -(s - s0); Nn[i * 3] = -hx / l; Nn[i * 3 + 1] = 1 / l; Nn[i * 3 + 2] = hs / l; const st = 1 - 1 / l; C[i * 3] = Math.min(1, st * 7 + noise(s / 23, d / 19 + 8) * .42); C[i * 3 + 1] = 1 - smooth(3.2, 7.5, Math.abs(d)); C[i * 3 + 2] = .82 + .18 * smooth(-4, 6, h); T[i * 2] = c + d; T[i * 2 + 1] = s; } }
+    for (const n of ['position', 'normal', 'color', 'uv']) g.attributes[n].needsUpdate = true;
+    for (let j = 0; j < 75; j++) { const s = s0 + j * .8; o.position.set(cx(s), 0, -s); o.rotation.set(0, -Math.atan(cxd(s)) + (hash(j, k) - .5) * .05, 0); o.scale.setScalar(1); o.updateMatrix(); this.sl.setMatrixAt(ix * 75 + j, o.matrix); } this.sl.instanceMatrix.needsUpdate = true;
+    for (let j = 0; j < 20; j++) { const s = s0 + j * 3 + 1.5; o.position.set(cx(s), 0, -s); o.rotation.set(0, -Math.atan(cxd(s)), 0); o.updateMatrix(); this.ra.setMatrixAt(ix * 20 + j, o.matrix); } this.ra.instanceMatrix.needsUpdate = true;
+    this.sets.forEach((t, ti) => { for (let j = 0; j < t.cap; j++) { const h = n => hash(k * 131 + j * 17 + ti * 7, n + 3); let show = j < Math.floor(t.n) || h(0) < t.n % 1; const line = t.a === t.b, s = s0 + (line ? (j + .5) / t.cap : h(1)) * LEN, sd = line ? (ti % 2 ? 1 : -1) : h(2) < .5 ? -1 : 1, d = sd * lerp(t.a, t.b, h(3) ** 1.4); if (this.stS !== null && Math.abs(s - this.stS) < 52 && Math.abs(d) < (t.a > 30 ? 62 : 24)) show = false; if (!show) { this.put(t.m, ix * t.cap + j, ZERO); continue; } const sc = lerp(t.s0, t.s1, h(4)); o.position.set(cx(s) + d, ground(s, d) - .1 * sc, -s); o.rotation.set(0, line ? -Math.atan(cxd(s)) + (sd < 0 ? Math.PI : 0) : h(5) * 6.28, 0); o.scale.set(sc, sc * lerp(.85, 1.15, h(6)), sc); o.updateMatrix(); this.put(t.m, ix * t.cap + j, o.matrix); } t.m.instanceMatrix.needsUpdate = true; });
+  }
+  put(m, i, x) { m.setMatrixAt(i, x); }
+}
