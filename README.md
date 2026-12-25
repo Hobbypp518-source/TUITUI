@@ -7,4 +7,4 @@
 - แก้ไฟล์แล้วรัน `node tools/build-sw.mjs` ก่อน push ทุกครั้ง ไม่งั้นคนที่เก็บเกมไว้ออฟไลน์จะได้รุ่นเก่า
 - ทดสอบ: `node tests/serve.mjs` แล้วรัน `tests/flow.mjs` (เล่นจบรอบ) `tests/offline.mjs` (ตัดเน็ต) `tests/bal.sh` (ความยาก) ใส่ `?dbg` ใน URL จะได้ `window.__g`
 
-ที่มา: three.js (MIT), พื้นผิวจาก Poly Haven (CC0), เสียงปืนผสมจาก FreeFirearmsSFXLibrary (CC0), เพลงของเราเองด้วยเสียง VSCO 2 CE (CC0), ฟอนต์ Kanit (OFL)
+ที่มา: three.js (MIT), พื้นผิวจาก Poly Haven (CC0), เสียงปืนผสมจาก FreeFirearmsSFXLibrary (CC0), เพลงแต่งเองใน `tools/music.py` (เครื่องดนตรีจริงจาก VSCO 2 CE, CC0 ส่วนกีตาร์กับเบสคำนวณขึ้นเอง) แก้โน้ตแล้วรันใหม่ได้ ถ้าความยาวเปลี่ยนให้แก้ `LOOP` ใน `js/snd.js`, ฟอนต์ Kanit (OFL)
