@@ -61,8 +61,15 @@ def snr(v=1.):
     p = 'Snare2-HitSN_v[79]*' if v > .7 else 'Snare2-HitSN_v[35]*' if v > .35 else 'Snare2-taps_v[34]*'; x = perc(p).copy()[:int(.3 * SR)]; t = np.arange(len(x)) / SR; return fade(x + (.55 * np.sin(2 * np.pi * 186 * t) * np.exp(-t * 24) + .35 * rng.uniform(-1, 1, len(t)) * np.exp(-t * 20)) * (v > .7), .05)
 def hat(op=0): t = np.arange(int((.22 if op else .05) * SR)) / SR; return bp(rng.uniform(-1, 1, len(t)) * np.exp(-t * (16 if op else 75)), 7000)
 def chuff(r=1.): t = np.arange(int(.2 * SR)) / SR; return bp(rng.uniform(-1, 1, len(t)), 260, 2600, 1) * np.minimum(1, t * 90) * np.exp(-t * 19 * r) * 2
-def whistle(m, sec):
-    t = np.arange(int(sec * SR)) / SR; e = np.minimum(1, t * 7) * np.minimum(1, (sec - t) * 3); v = 1 - .03 * np.exp(-t * 8) + .003 * np.sin(t * 31); p = np.cumsum(v) / SR; return sum(np.sin(2 * np.pi * f0(m + i) * p) + .25 * np.sin(4 * np.pi * f0(m + i) * p) for i in (0, 3, 7, 10)) * e * .2 + bp(rng.uniform(-1, 1, len(t)), 900, 5000) * e * .1
+def whistle(m, sec, ch=(0, 3, 7, 12)):              # steam chime: several pipes at a steady pitch, sliding up as the valve opens and down as it shuts
+    n = int(sec * SR); t = np.arange(n) / SR; o = np.clip(t / .22, 0, 1); c = np.clip((sec - t) / .3, 0, 1); e = o ** .7 * c ** 1.2; bend = 1 - .055 * (1 - o) ** 2 - .05 * (1 - c) ** 2; out = np.zeros(n); g = np.random.default_rng(5)
+    for j, i in enumerate(ch):
+        f = f0(m + i) * (1 + (-.0012, .0009, -.0005, .0011, .0004)[j]); p = 2 * np.pi * np.cumsum(f * bend) / SR + j; a = np.clip((t - j * .018) / .12, 0, 1) * (1, .9, .85, .6, .5)[j]
+        out += a * (np.sin(p) + .3 * np.sin(2 * p) + .16 * np.sin(3 * p) + .05 * np.sin(4 * p)) + a * .5 * bp(g.normal(size=n), f * .97, f * 1.03, 2) * 2
+    air = bp(g.normal(size=n), 700, 6500) * (.1 + .35 * np.exp(-t * 9)); return np.tanh((out / len(ch) * .8 + air * .5) * e * 1.3) * .8
+def sfx_whistle():                                  # the one the game plays: sfx/whistle.mp3
+    for name, sec in (('whistle', 1.9), ('toot', .75)):
+        x = whistle(63, sec, (0, 3, 5, 8, 12)); x = np.concatenate([x, np.zeros(int(1.5 * SR))]); y = np.stack([x + 1.1 * bp(fftconvolve(x, HALL[:, i])[:len(x)], 200, 3500) for i in (0, 1)], 1); y[-SR // 2:] *= np.linspace(1, 0, SR // 2)[:, None]; y *= .8 / np.abs(y).max(); f = os.path.join(OUT, '..', 'sfx', name); sf.write(f + '.wav', y, SR); subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', f + '.wav', '-b:a', '112k', f + '.mp3'], check=True); os.remove(f + '.wav')
 def pad(m, sec):
     n = int(sec * SR); t = np.arange(n) / SR; x = sum(((t * f0(m) * d + i * .37) % 1) * 2 - 1 for i, d in enumerate((.994, 1, 1.006))); return bp(x, 60, 900, 2) * np.minimum(1, t * 2.5) * np.minimum(1, (sec - t) * 3) * .35
 def room(sec, dark):
